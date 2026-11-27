@@ -497,6 +497,7 @@
   </div>
 </div>
 
+<script src="../scripts/fsg-client.js"></script>
 <script>
     let currentMode = '';
     let seedsData = {};
@@ -558,9 +559,9 @@
       return seedArray[idx];
     }
 
-    function startCooldown() {
+    function startCooldown(seconds) {
       cooldownActive = true;
-      let timeLeft = cooldownTime;
+      let timeLeft = Math.ceil(seconds || cooldownTime);
       const btn = document.getElementById('generateSeedBtn');
       const container = document.getElementById('cooldownContainer');
       const bar = document.getElementById('cooldownBar');
@@ -624,8 +625,9 @@
         document.getElementById('copyBtnRow').style.display = 'none';
         document.getElementById('generateSeedBtn').disabled = true;
         
-        // Load seeds for this mode
-        await loadSeedFile(currentMode);
+        // The server picks the seed; only the small offline list is fetched here.
+        FSG.hideBadge(document.getElementById('seedDisplay'));
+        FSG.prefetch(currentMode);
         document.getElementById('generateSeedBtn').disabled = false;
       });
     });
@@ -645,15 +647,21 @@
 
     // Generate seed button
     document.getElementById('generateSeedBtn').addEventListener('click', async function() {
-      if (!cooldownActive && seedsData[currentMode]) {
+      if (!cooldownActive && currentMode) {
         const seedDisplay = document.getElementById('seedDisplay');
-        const seed = getRandomSeed(seedsData[currentMode]);
+        const mode = currentMode;
+        cooldownActive = true;
+        let r;
+        try { r = await FSG.issue(mode); } catch (e) { cooldownActive = false; return; }
+        cooldownActive = false;
+        if (r.wait) { startCooldown(r.wait); return; }
+        const seed = r.seed;
         
         seedDisplay.textContent = seed;
         seedDisplay.style.display = 'flex';
         document.getElementById('copyBtnRow').style.display = 'flex';
         
-        logToGoogleSheet(seed, currentMode);
+        FSG.showBadge(seedDisplay, r);
         startCooldown();
       }
     });

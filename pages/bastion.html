@@ -73,6 +73,7 @@
   </div>
 </div>
 
+<script src="../scripts/fsg-client.js"></script>
 <script>
     let bastionSeeds = [];
     const GOOGLE_SHEET_URL = 'https://script.google.com/macros/s/AKfycbxMxZ9zStBmy6ERJk1ne6_-zH8eOEce5ISf_wcWYmq2tHYhrwKmNSaYZ_LzDYEHQn3mIQ/exec';
@@ -119,9 +120,9 @@
       return seedArray[idx];
     }
 
-    function startCooldown() {
+    function startCooldown(seconds) {
       cooldownActive = true;
-      let timeLeft = cooldownTime;
+      let timeLeft = Math.ceil(seconds || cooldownTime);
       const btn = document.getElementById('bastionSeedBtn');
       const container = document.getElementById('cooldownContainer');
       const bar = document.getElementById('cooldownBar');
@@ -144,16 +145,22 @@
       }, 1000);
     }
 
-    document.getElementById('bastionSeedBtn').addEventListener('click', () => {
-      if (!cooldownActive && bastionSeeds.length > 0) {
+    document.getElementById('bastionSeedBtn').addEventListener('click', async () => {
+      if (!cooldownActive) {
         const seedBox = document.getElementById('bastionSeedBox');
         const downloadBox = document.getElementById('downloadBox');
-        const seed = getRandomSeed(bastionSeeds);
+        // The server picks the seed and logs it (see scripts/fsg-client.js).
+        cooldownActive = true;
+        let r;
+        try { r = await FSG.issue('Bastion'); } catch (e) { cooldownActive = false; return; }
+        cooldownActive = false;
+        if (r.wait) { startCooldown(r.wait); return; }
+        const seed = r.seed;
         seedBox.textContent = seed;
         seedBox.style.display = 'flex';
         document.getElementById('copyBtnRow').style.display = 'flex';
         downloadBox.style.display = 'none';
-        logToGoogleSheet(seed, 'Bastion');
+        FSG.showBadge(seedBox, r);
         startCooldown();
       }
     });
@@ -208,7 +215,8 @@
     });
 
     document.getElementById("bastionSeedBtn").disabled = true;
-    loadSeeds();
+    document.getElementById("bastionSeedBtn").disabled = false;
+    FSG.prefetch('Bastion');
   </script>
 </body>
 </html>

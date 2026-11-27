@@ -399,6 +399,7 @@
     </div>
   </div>
 
+<script src="scripts/fsg-client.js"></script>
   <script>
     // Generic modal open/close
     function openModal(id) {
@@ -522,9 +523,9 @@
       return seedArray[idx];
     }
 
-    function startCooldown() {
+    function startCooldown(seconds) {
       cooldownActive = true;
-      let timeLeft = cooldownTime;
+      let timeLeft = Math.ceil(seconds || cooldownTime);
       const btn = document.getElementById('generateSeedBtn');
       const container = document.getElementById('cooldownContainer');
       const bar = document.getElementById('cooldownBar');
@@ -548,22 +549,25 @@
     }
 
     document.getElementById('seedBtn').addEventListener('click', () => {
-      loadLockoutSeeds();
+      FSG.prefetch('Lockout');
     });
 
     document.getElementById('generateSeedBtn').addEventListener('click', async function() {
       if (cooldownActive) return;
-      const seeds = await loadLockoutSeeds();
-      if (!seeds || seeds.length === 0) return;
-
       const seedDisplay = document.getElementById('seedDisplay');
-      const seed = getRandomSeed(seeds);
+      // The server picks the seed and logs it (see scripts/fsg-client.js).
+      cooldownActive = true;
+      let r;
+      try { r = await FSG.issue('Lockout'); } catch (e) { cooldownActive = false; return; }
+      cooldownActive = false;
+      if (r.wait) { startCooldown(r.wait); return; }
+      const seed = r.seed;
 
       seedDisplay.textContent = seed;
       seedDisplay.style.display = 'flex';
       document.getElementById('copyBtnRow').style.display = 'flex';
 
-      logToGoogleSheet(seed, 'Lockout');
+      FSG.showBadge(seedDisplay, r);
       startCooldown();
     });
 

@@ -72,6 +72,7 @@
 </div>
   </div>
 </div>
+<script src="../scripts/fsg-client.js"></script>
 <script>
     let strongholdSeeds = [];
     const GOOGLE_SHEET_URL = 'https://script.google.com/macros/s/AKfycbxMxZ9zStBmy6ERJk1ne6_-zH8eOEce5ISf_wcWYmq2tHYhrwKmNSaYZ_LzDYEHQn3mIQ/exec';
@@ -118,9 +119,9 @@
       return seedArray[idx];
     }
 
-    function startCooldown() {
+    function startCooldown(seconds) {
       cooldownActive = true;
-      let timeLeft = cooldownTime;
+      let timeLeft = Math.ceil(seconds || cooldownTime);
       const btn = document.getElementById('strongholdSeedBtn');
       const container = document.getElementById('cooldownContainer');
       const bar = document.getElementById('cooldownBar');
@@ -143,16 +144,22 @@
       }, 1000);
     }
 
-    document.getElementById('strongholdSeedBtn').addEventListener('click', () => {
-      if (!cooldownActive && strongholdSeeds.length > 0) {
+    document.getElementById('strongholdSeedBtn').addEventListener('click', async () => {
+      if (!cooldownActive) {
         const seedBox = document.getElementById('strongholdSeedBox');
         const downloadBox = document.getElementById('strongholdDownloadBox');
-        const seed = getRandomSeed(strongholdSeeds);
+        // The server picks the seed and logs it (see scripts/fsg-client.js).
+        cooldownActive = true;
+        let r;
+        try { r = await FSG.issue('Stronghold Village'); } catch (e) { cooldownActive = false; return; }
+        cooldownActive = false;
+        if (r.wait) { startCooldown(r.wait); return; }
+        const seed = r.seed;
         seedBox.textContent = seed;
         seedBox.style.display = 'flex';
         document.getElementById('copyBtnRow').style.display = 'flex';
         downloadBox.style.display = 'none';
-        logToGoogleSheet(seed, 'Stronghold Village');
+        FSG.showBadge(seedBox, r);
         startCooldown();
       }
     });
@@ -207,7 +214,8 @@ document.getElementById('packInfoModal').addEventListener('click', function(e) {
 });
 
     document.getElementById("strongholdSeedBtn").disabled = true;
-    loadSeeds();
+    document.getElementById("strongholdSeedBtn").disabled = false;
+    FSG.prefetch('Stronghold Village');
 
   </script>
 </body>
